@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATR 命令產生器 F 20251210</title>
+    <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 引入 Telegram WebApp Script -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body {
+            padding: 20px;
+            background-color: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+        }
+        .container {
+            max-width: 600px;
+        }
+        /* 狀態列樣式 */
+        .status-card {
+            background-color: var(--tg-theme-secondary-bg-color, #f8f9fa);
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+            border: 1px solid #dee2e6;
+        }
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+        .status-label {
+            font-weight: bold;
+        }
+        .status-value {
+            color: #007bff;
+        }
+        .status-value.empty {
+            color: #6c757d;
+        }
+        
+        /* 表單樣式調整 */
+        .form-control {
+            background-color: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+            border-color: var(--tg-theme-hint-color, #ced4da);
+        }
+        .form-control:focus {
+            background-color: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+        }
+        label {
+            color: var(--tg-theme-text-color, #000000);
+        }
+        .btn-import {
+            width: 100%;
+            margin-bottom: 15px;
+            background-color: #17a2b8; /* Info color */
+            color: white;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body onload="initForm()">
+    <div class="container">
+        <!-- ATR 狀態顯示區 -->
+        <div class="status-card" id="statusArea">
+            <div class="status-item">
+                <span class="status-label">ATR1:</span>
+                <span class="status-value empty" id="status_atr1">載入中...</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">ATR2:</span>
+                <span class="status-value empty" id="status_atr2">載入中...</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">ATR3:</span>
+                <span class="status-value empty" id="status_atr3">載入中...</span>
+            </div>
+        </div>
+
+        <h4 class="mb-3 text-center">ATR 命令產生器</h4>
+        
+        <!-- 帶入按鈕 -->
+        <button type="button" class="btn btn-import" onclick="importLimitOrder()">
+            ⬇️ 帶入最近限價單
+        </button>
+
+        <form id="mainForm">
+            <!-- Python 檔名選擇 -->
+            <div class="form-group">
+                <label for="filename">選擇 ATR 程式</label>
+                <select class="form-control" id="filename">
+                    <option value="ATR1.py" selected>ATR1.py</option>
+                    <option value="ATR2.py">ATR2.py</option>
+                    <option value="ATR3.py">ATR3.py</option>
+                </select>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group col-6">
+                    <label for="coin">Coin (e.g. BTC)</label>
+                    <input type="text" class="form-control" id="coin" placeholder="BTC" required>
+                </div>
+                <div class="form-group col-6">
+                    <label for="period">Period</label>
+                    <select class="form-control" id="period">
+                        <option value="30m">30M</option>
+                        <option value="1h" selected>1H</option>
+                        <option value="2h">2H</option>
+                        <option value="4h">4H</option>
+                        <option value="8h">8H</option>
+                        <option value="1d">1D</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group col-6">
+                    <label for="R">R (Risk Unit)</label>
+                    <input type="number" class="form-control" id="R" placeholder="100" value="100">
+                </div>
+                <div class="form-group col-6">
+                    <label for="Quantity">Quantity</label>
+                    <input type="number" step="any" class="form-control" id="Quantity" placeholder="0.001" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group col-6">
+                    <label for="op">Entry Price (op)</label>
+                    <input type="number" step="any" class="form-control" id="op" placeholder="Entry Price" required>
+                </div>
+                <div class="form-group col-6">
+                    <label for="sp">Stop Loss (sp)</label>
+                    <input type="number" step="any" class="form-control" id="sp" placeholder="Stop Price" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group col-6">
+                    <label for="ATR">ATR Multiple</label>
+                    <input type="number" step="0.1" class="form-control" id="ATR" placeholder="3.0" value="3.0">
+                </div>
+                <div class="form-group col-6 d-flex flex-column justify-content-center">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="nohup" checked>
+                        <label class="form-check-label" for="nohup">nohup (背景執行)</label>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="stopraise" checked>
+                        <label class="form-check-label" for="stopraise">stopraise (不加碼)</label>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="closeall" checked>
+                        <label class="form-check-label" for="closeall">closeall (全平倉)</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 送出按鈕由 TG MainButton 取代，這裡留一個隱藏的 submit 用於驗證 -->
+            <button type="submit" id="hiddenSubmit" style="display:none;"></button>
+        </form>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        let urlParams = {};
+
+        function initForm() {
+            // 1. 初始化 Telegram WebApp
+            tg.expand();
+            tg.MainButton.setText("🚀 送出 ATR 命令");
+            tg.MainButton.show();
+            
+            // 2. 解析 URL 參數
+            const queryString = window.location.search;
+            const urlParamsObj = new URLSearchParams(queryString);
+            
+            // 儲存參數供後續使用
+            urlParamsObj.forEach((value, key) => {
+                urlParams[key] = value;
+            });
+
+            // 3. 更新 ATR 狀態顯示
+            updateStatus('atr1', urlParams['atr1']);
+            updateStatus('atr2', urlParams['atr2']);
+            updateStatus('atr3', urlParams['atr3']);
+
+            // 4. 綁定主按鈕點擊事件
+            tg.MainButton.onClick(handleSubmit);
+
+            // 5. 監聽表單輸入變化，用於驗證 (可選)
+            // document.getElementById('mainForm').addEventListener('input', validateForm);
+        }
+
+        function updateStatus(idSuffix, statusText) {
+            const el = document.getElementById('status_' + idSuffix);
+            if (statusText && statusText.trim() !== "") {
+                el.textContent = statusText; // e.g., "BTC-1H"
+                el.classList.remove('empty');
+                el.style.color = "#dc3545"; // 占用顯示紅色
+                el.style.fontWeight = "bold";
+            } else {
+                el.textContent = "空閒";
+                el.classList.add('empty');
+                el.style.color = "#28a745"; // 空閒顯示綠色
+                el.style.fontWeight = "normal";
+            }
+        }
+
+        function importLimitOrder() {
+            // 從 URL 參數帶入資料
+            if (urlParams['coin']) document.getElementById('coin').value = urlParams['coin'];
+            if (urlParams['q']) document.getElementById('Quantity').value = urlParams['q'];
+            if (urlParams['op']) document.getElementById('op').value = urlParams['op'];
+            if (urlParams['sp']) document.getElementById('sp').value = urlParams['sp'];
+            
+            // 提示
+            if (!urlParams['coin']) {
+                tg.showAlert("沒有找到最近的限價單資料！");
+            } else {
+                tg.HapticFeedback.notificationOccurred('success');
+            }
+        }
+
+        function handleSubmit() {
+            const form = document.getElementById('mainForm');
+            
+            // 簡易驗證
+            if (!form.checkValidity()) {
+                // 觸發瀏覽器原生驗證提示
+                document.getElementById('hiddenSubmit').click();
+                return;
+            }
+
+            // 收集資料
+            const data = {
+                kind: "atr_command",
+                filename: document.getElementById('filename').value,
+                coin: document.getElementById('coin').value.toUpperCase(),
+                period: document.getElementById('period').value,
+                r: document.getElementById('R').value,
+                quantity: document.getElementById('Quantity').value,
+                op: document.getElementById('op').value,
+                sp: document.getElementById('sp').value,
+                atr: document.getElementById('ATR').value,
+                nohup: document.getElementById('nohup').checked,
+                stopraise: document.getElementById('stopraise').checked,
+                closeall: document.getElementById('closeall').checked
+            };
+
+            // 送出資料給 Bot
+            tg.sendData(JSON.stringify(data));
+        }
+    </script>
+</body>
+</html>
